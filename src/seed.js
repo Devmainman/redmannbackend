@@ -2,7 +2,7 @@
  * Seeds packages, services, starter portfolio and the first owner account.
  * Safe to re-run: packages/services are upserted, projects only seeded when empty.
  *   npm run seed            – normal
- *   npm run seed -- --fresh – also wipes sample projects & testimonials
+ *   npm run seed -- --fresh – also replaces sample projects, testimonials and service images
  */
 import 'dotenv/config';
 import mongoose from 'mongoose';
@@ -14,14 +14,7 @@ import Testimonial from './models/Testimonial.js';
 import User from './models/User.js';
 import { slugify } from './utils/helpers.js';
 
-// Placeholder imagery – replace through the admin dashboard with REDmann's own work.
-const ph = (seed, w = 1200, h = 1500, alt = '') => ({
-  src: `https://picsum.photos/seed/${seed}/${w}/${h}`,
-  srcSet: [480, 960, 1600].map((x) => `https://picsum.photos/seed/${seed}/${x}/${Math.round((x * h) / w)} ${x}w`).join(', '),
-  width: w,
-  height: h,
-  alt,
-});
+import { SAMPLE_PROJECTS, SERVICE_IMAGES } from './config/sampleContent.js';
 
 const tiers = [
   { tier: 'essential', name: 'Essential', looks: 1, durationHours: 1, editedImages: 4, order: 1 },
@@ -45,7 +38,7 @@ const services = [
     bookingType: 'standard',
     packageCategory: 'portrait',
     startingFrom: 100000,
-    image: ph('rm-portrait-svc', 1200, 1500, 'Portrait session'),
+    image: SERVICE_IMAGES['portrait-lifestyle'],
     order: 1,
   },
   {
@@ -56,7 +49,7 @@ const services = [
       'Lookbooks, campaigns and editorial stories for designers, stylists, magazines and talent. We collaborate on concept, mood and production to create images with intention.',
     highlights: ['Lookbooks & campaigns', 'Editorial stories', 'Creative direction', 'Team coordination'],
     bookingType: 'custom',
-    image: ph('rm-fashion-svc', 1200, 1500, 'Fashion editorial'),
+    image: SERVICE_IMAGES['fashion-editorial'],
     order: 2,
   },
   {
@@ -69,7 +62,7 @@ const services = [
     bookingType: 'both',
     packageCategory: 'prewedding',
     startingFrom: 150000,
-    image: ph('rm-wedding-svc', 1200, 1500, 'Wedding couple'),
+    image: SERVICE_IMAGES['weddings'],
     order: 3,
   },
   {
@@ -80,7 +73,7 @@ const services = [
       'Birthdays, launches, conferences, dinners and celebrations. Discreet, attentive coverage that tells the full story of your event.',
     highlights: ['Private & corporate events', 'Same-week previews', 'Multi-photographer teams', 'Fast turnaround options'],
     bookingType: 'custom',
-    image: ph('rm-events-svc', 1200, 1500, 'Event coverage'),
+    image: SERVICE_IMAGES['events'],
     order: 4,
   },
   {
@@ -91,7 +84,7 @@ const services = [
       'Product, brand, headshot and workplace photography for businesses that want to look as good as they are. Planned around your brand guidelines and usage needs.',
     highlights: ['Product & brand imagery', 'Executive headshots', 'Workplace & culture', 'Usage licensing'],
     bookingType: 'custom',
-    image: ph('rm-commercial-svc', 1200, 1500, 'Commercial photography'),
+    image: SERVICE_IMAGES['commercial-corporate'],
     order: 5,
   },
   {
@@ -102,24 +95,11 @@ const services = [
       'Wedding films, brand films, music videos and visual content — from concept and storyboard to shoot, edit and grade.',
     highlights: ['Wedding & event films', 'Brand & campaign films', 'Music videos', 'Editing & colour grading'],
     bookingType: 'custom',
-    image: ph('rm-cinema-svc', 1600, 1000, 'Cinematography'),
+    image: SERVICE_IMAGES['cinematography'],
     order: 6,
   },
 ];
 
-const sampleProjects = [
-  ['Golden Hour, Ikoyi', 'portrait-lifestyle', true],
-  ['The Adeyemi Family', 'portrait-lifestyle', true],
-  ['Graduation: Tolu', 'portrait-lifestyle', false],
-  ['Ivory & Wine Lookbook', 'fashion-editorial', true],
-  ['Silhouettes', 'fashion-editorial', false],
-  ['Ife & Dami — Pre-Wedding', 'weddings', true],
-  ['A Lagos Traditional Wedding', 'weddings', false],
-  ['Fortieth in Lekki', 'events', false],
-  ['Product Story: Amber Candles', 'commercial-corporate', true],
-  ['Leadership Portraits', 'commercial-corporate', false],
-  ['Wedding Film: Forever Begins', 'cinematography', true],
-];
 
 async function run() {
   await connectDB();
@@ -138,7 +118,8 @@ async function run() {
   console.log('✔ packages');
 
   for (const s of services) {
-    await Service.findOneAndUpdate({ key: s.key }, { $setOnInsert: s }, { upsert: true });
+    const { image, ...rest } = s;
+    await Service.findOneAndUpdate({ key: s.key }, fresh ? { $set: { image }, $setOnInsert: rest } : { $setOnInsert: s }, { upsert: true });
   }
   console.log('✔ services');
 
@@ -148,24 +129,15 @@ async function run() {
   }
   if ((await Project.countDocuments()) === 0) {
     await Project.insertMany(
-      sampleProjects.map(([title, category, featured], i) => {
-        const slug = slugify(title);
-        const tall = i % 3 !== 1;
-        const images = Array.from({ length: 6 }, (_, k) => ph(`${slug}-${k}`, k % 2 ? 1600 : 1200, k % 2 ? 1067 : 1500, title));
-        return {
-          title,
-          slug,
-          category,
-          featured,
-          order: i,
-          summary: 'Sample project — replace with your own work from the admin dashboard.',
-          description: 'This placeholder project shows how a portfolio story is laid out. Upload your own images and write about the people and the moment behind them.',
-          location: 'Lagos, Nigeria',
-          cover: ph(`${slug}-cover`, 1200, tall ? 1500 : 900, title),
-          images,
-          ...(category === 'cinematography' ? { videoUrl: '' } : {}),
-        };
-      })
+      SAMPLE_PROJECTS.map((p, i) => ({
+        ...p,
+        slug: slugify(p.title),
+        order: i,
+        summary: 'Sample project with placeholder photography. Replace it with REDmann work from the admin dashboard.',
+        description:
+          'This placeholder project shows how a portfolio story is laid out. Upload your own images and write about the people and the moment behind them.',
+        location: 'Lagos, Nigeria',
+      }))
     );
     console.log('✔ sample projects');
   }

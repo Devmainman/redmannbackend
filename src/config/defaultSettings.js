@@ -1,3 +1,5 @@
+import { IMG } from './sampleContent.js';
+
 // Editable site content & business rules. Stored in Mongo as one "site" document;
 // anything missing falls back to these defaults.
 export const defaultSettings = {
@@ -5,7 +7,7 @@ export const defaultSettings = {
     eyebrow: 'Photography · Cinematography · Creative Production',
     title: 'Love in Every Frame.',
     subtitle: 'Care in Every Detail.',
-    image: { src: 'https://picsum.photos/seed/redmann-hero/2000/1300', alt: 'REDmann Studios hero image' },
+    image: IMG.coralBride, // placeholder – replace in Admin → Site settings
   },
   intro:
     'REDmann Studios is a Lagos-based photography and cinematography house. We believe every person, moment and story deserves thoughtful attention — whether it is a graduation, a growing family, a wedding or a carefully crafted campaign.',
@@ -15,6 +17,7 @@ export const defaultSettings = {
       'The value of a story is not determined by background, status or influence. Every client is valued. Every project receives intentional attention — from the first conversation to the final delivered frame.',
   },
   about: {
+    image: IMG.headwrapSmile, // placeholder
     story:
       'REDmann Studios began with a simple conviction: that photographs are not just images, but keepsakes of who we were and who we loved. What started as a camera and a commitment to doing honest work has grown into a creative studio serving families, couples, brands and storytellers across Lagos and beyond.',
     approach:
