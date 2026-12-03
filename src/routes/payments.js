@@ -6,6 +6,7 @@ import { initializeTransaction, verifyTransaction, isValidSignature } from '../s
 import { applyPaystackTransaction } from '../services/payments.js';
 import { httpError } from '../utils/httpError.js';
 import { randomCode } from '../utils/helpers.js';
+import { background } from '../utils/background.js';
 
 const router = Router();
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30 });
@@ -70,17 +71,17 @@ router.get('/verify/:reference', limiter, async (req, res) => {
 
 // Paystack webhook – mounted with express.raw() in server.js
 export async function paystackWebhook(req, res) {
-  if (!isValidSignature(req.body, req.headers['x-paystack-signature'])) return res.sendStatus(401);
-  res.sendStatus(200); // acknowledge quickly
+  if (!Buffer.isBuffer(req.body) || !isValidSignature(req.body, req.headers['x-paystack-signature'])) return res.sendStatus(401);
+  let event;
   try {
-    const event = JSON.parse(req.body.toString('utf8'));
-    if (event.event === 'charge.success') {
-      // re-verify with the API instead of trusting the payload alone
-      const tx = await verifyTransaction(event.data.reference);
-      await applyPaystackTransaction(tx);
-    }
-  } catch (err) {
-    console.error('[webhook] error', err.message);
+    event = JSON.parse(req.body.toString('utf8'));
+  } catch {
+    return res.sendStatus(400);
+  }
+  res.sendStatus(200); // acknowledge quickly; keep working in the background
+  if (event.event === 'charge.success') {
+    // re-verify with the API instead of trusting the payload alone
+    background(verifyTransaction(event.data.reference).then(applyPaystackTransaction));
   }
 }
 

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { background } from '../utils/background.js';
 
 /**
  * Sends business events to one automation webhook (Make or Zapier).
@@ -15,8 +16,10 @@ export function emit(event, data) {
   if (process.env.AUTOMATION_SECRET) {
     headers['X-Redmann-Signature'] = crypto.createHmac('sha256', process.env.AUTOMATION_SECRET).update(body).digest('hex');
   }
-  fetch(url, { method: 'POST', headers, body, signal: AbortSignal.timeout(8000) }).catch((err) =>
-    console.error(`[automation] ${event} failed:`, err.message)
+  background(
+    fetch(url, { method: 'POST', headers, body, signal: AbortSignal.timeout(8000) }).then((r) => {
+      if (!r.ok) throw new Error(`${event} → HTTP ${r.status}`);
+    })
   );
 }
 

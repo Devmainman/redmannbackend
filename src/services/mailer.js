@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import { background } from '../utils/background.js';
 
 let transporter = null;
 if (process.env.SMTP_HOST) {
@@ -10,16 +11,15 @@ if (process.env.SMTP_HOST) {
   });
 }
 
-/** Fire-and-forget email. Never throws – a failed email must not fail a booking. */
-export async function sendMail({ to, subject, html, replyTo }) {
-  if (!to) return;
+/**
+ * Sends after the response (kept alive on Vercel via waitUntil).
+ * Never throws – a failed email must not fail a booking.
+ */
+export function sendMail({ to, subject, html, replyTo }) {
+  if (!to) return Promise.resolve();
   if (!transporter) {
     console.log(`[mail:dev] → ${to} | ${subject}`);
-    return;
+    return Promise.resolve();
   }
-  try {
-    await transporter.sendMail({ from: process.env.MAIL_FROM, to, subject, html, replyTo });
-  } catch (err) {
-    console.error('[mail] failed:', err.message);
-  }
+  return background(transporter.sendMail({ from: process.env.MAIL_FROM, to, subject, html, replyTo }));
 }

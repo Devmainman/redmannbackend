@@ -23,7 +23,7 @@ export function errorHandler(err, _req, res, _next) {
   const status = err.status || 500;
   if (status >= 500) console.error(err);
   res.status(status).json({
-    message: status >= 500 ? 'Something went wrong on our side. Please try again.' : err.message,
+    message: status === 500 ? 'Something went wrong on our side. Please try again.' : err.message,
     ...(err.details ? { details: err.details } : {}),
   });
 }

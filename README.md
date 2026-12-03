@@ -84,10 +84,47 @@ Suggested Make scenario (router on `event`):
 ## Security notes
 - Helmet, CORS allow-list (`CLIENT_URL`), rate limits on login and public forms, honeypot and timing spam check
 - Passwords hashed with bcrypt; JWT auth; role checks on every admin route
-- Uploaded images are re-encoded by `sharp` (EXIF stripped) into responsive WebP sizes
+- Uploaded images are re-encoded by `sharp` (EXIF stripped) into responsive WebP sizes and stored in Vercel Blob (or `./uploads` locally)
 
-## Deployment checklist
-- Host: Render / Railway / a VPS (Node 20+). Persistent disk for `/uploads`, or swap `src/services/images.js` for Cloudinary/S3
-- Set `NODE_ENV=production`, real `CLIENT_URL`, `PUBLIC_API_URL`, a long random `JWT_SECRET`, SMTP and Paystack live keys
-- MongoDB Atlas: create a dedicated database user for production, restrict network access, and enable backups
-- Create all accounts (Atlas, Paystack, hosting, domain, Make, Google) under REDmann's business email
+## Deploying to Vercel
+
+The app is split so the same code runs both locally and on Vercel:
+
+| File | Role |
+|---|---|
+| `src/app.js` | The Express app (no `listen`) |
+| `src/server.js` | Local / VPS entry: `npm run dev` |
+| `api/index.js` | Vercel serverless entry |
+| `vercel.json` | Sends every path (`/api/*`, `/sitemap.xml`) to the function; 60 s max duration |
+
+**Steps**
+1. **Import the repo** at vercel.com → Add New → Project → `redmannbackend`. Framework preset: **Other**. Leave the build command empty.
+2. **Storage → Create → Blob**, then connect it to this project. This adds `BLOB_READ_WRITE_TOKEN`, so uploaded portfolio images go to Blob instead of the temporary disk.
+3. **Settings → Environment Variables** (Production):
+   | Variable | Value |
+   |---|---|
+   | `MONGO_URI` | Atlas connection string (production database user) |
+   | `JWT_SECRET` | long random string (`node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`) |
+   | `CLIENT_URL` | the frontend URL(s), comma separated, e.g. `https://redmannstudios.com,https://www.redmannstudios.com` |
+   | `NODE_ENV` | `production` |
+   | `NODEJS_HELPERS` | `0`, so Express reads raw request bodies itself (needed for the Paystack webhook signature check) |
+   | `STUDIO_EMAIL`, `MAIL_FROM`, `SMTP_*` | email settings |
+   | `PAYSTACK_SECRET_KEY`, `PAYSTACK_PUBLIC_KEY` | Paystack keys |
+   | `AUTOMATION_WEBHOOK_URL`, `AUTOMATION_SECRET` | Make/Zapier (optional) |
+4. **MongoDB Atlas → Network Access:** allow `0.0.0.0/0`. Vercel functions have no fixed IP, so rely on a strong database password.
+5. **Deploy**, then open `https://<project>.vercel.app/api/health`; it should return `{"ok":true}`.
+6. **Seed once**, from your computer: put the production `MONGO_URI` in `.env`, then run `npm run seed`.
+7. **Paystack dashboard → Webhook URL:** `https://<api-domain>/api/payments/webhook`.
+8. **Frontend:** set `VITE_API_URL=https://<api-domain>` in the website's Vercel project and redeploy.
+
+**Serverless behaviour already handled**
+- The Mongo connection is cached per warm instance, with a small pool (`maxPoolSize: 10`).
+- Emails, automation webhooks and Paystack webhook processing use `waitUntil`, so they finish after the response is sent.
+- Site settings are cached for only 30 s, so a change made in the admin reaches every instance quickly.
+- Uploads are limited to 4.4 MB per request (Vercel's limit is 4.5 MB). The admin resizes photos to 2400 px in the browser and uploads them one at a time.
+- Rate limits are kept in memory per instance, so they are approximate on Vercel. For strict limits, add Upstash Redis.
+
+## General production checklist
+- MongoDB Atlas: create a dedicated database user for production and enable backups
+- Create all accounts (Atlas, Vercel, Paystack, domain, Make, Google) under REDmann's business email
+- To host on a VPS/Render instead, run `npm start`. Images go to `./uploads` unless `BLOB_READ_WRITE_TOKEN` is set
